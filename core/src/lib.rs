@@ -2,6 +2,8 @@ pub mod optimizer;
 pub mod mdns;
 pub mod adb;
 pub mod github;
+pub mod dns;
+pub mod samsung;
 
 use adb::{Mode, Session};
 use github::{ArchiveIdentity, DownloadedApk, GitHubDownloader, PublisherApp, SignerPin};
@@ -34,7 +36,7 @@ struct Request {
     profile:Option<optimizer::Brand>, packages:Vec<String>, fluid:bool, allow_launcher:bool,
     plan_id:String, app:String, download_id:String, package_name:String,
     signer_sha256:String, archive_path:String, approved_signer_sha256:String,
-    network_id:String, consent:bool,
+    network_id:String, consent:bool, key:String, provider:String, dns_ip:String, dns_host:String,
 }
 fn approved_pin(q:&Request)->&str { q.approved_signer_sha256.trim() }
 #[derive(Clone,Serialize,Deserialize)]
@@ -125,8 +127,29 @@ impl Engine {
         if q.op=="discover" {
             return Ok(json!({"devices":mdns::discover(Duration::from_secs(4)).await?}));
         }
+        if q.op=="dns_config" { return dns::config(&q.provider,&q.dns_ip,&q.dns_host); }
+        if q.op=="dns_test" { return dns::test(&q.provider).await; }
         let root=root(&q)?;
         match q.op.as_str() {
+            "samsung_connect"|"samsung_key"=>{
+                let addr=address(&q.host,8002)?;
+                let IpAddr::V4(host)=addr.ip() else { return Err("Usa la IPv4 privada de la Samsung.".into()); };
+                if !safe_id(&q.device_id) { return Err("Identificador de Samsung inválido.".into()); }
+                if q.op=="samsung_connect" {
+                    let r=samsung::connect(&root,&q.device_id,host,q.approve_first_cert).await?;
+                    return Ok(json!({"connected":true,"fingerprint":r.fingerprint()}));
+                }
+                let key=match q.key.as_str() {
+                    "up"=>samsung::Key::Up,"down"=>samsung::Key::Down,"left"=>samsung::Key::Left,"right"=>samsung::Key::Right,
+                    "select"=>samsung::Key::Select,"back"=>samsung::Key::Back,"home"=>samsung::Key::Home,
+                    "volume_up"=>samsung::Key::VolumeUp,"volume_down"=>samsung::Key::VolumeDown,"mute"=>samsung::Key::Mute,
+                    _=>return Err("La tecla no está autorizada.".into())
+                };
+                let mut r=samsung::connect(&root,&q.device_id,host,false).await?;
+                r.send(key).await?;
+                Ok(json!({"sent":true,"note":"Se envió la tecla. Verifica el resultado en pantalla."}))
+            }
+
             "pair"=>{
                 let pair=address(&q.host,q.pairing_port)?;
                 if q.pairing_port==q.connect_port {return Err("El puerto de emparejamiento no es el de conexión.".into());}

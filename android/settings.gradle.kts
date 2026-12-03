@@ -9,11 +9,14 @@ pluginManagement {
                 }
             }
         } else {
-            google(); mavenCentral(); gradlePluginPortal()
+            google {
+                content { includeGroupByRegex("(androidx|com[.]android|com[.]google[.]android|com[.]google[.]testing|com[.]google[.]firebase|com[.]google[.]gms)([.].*)?") }
+            }
+            mavenCentral(); gradlePluginPortal()
         }
     }
     resolutionStrategy.eachPlugin {
-        when (requested.id.id) {
+        if (requested.version != null) when (requested.id.id) {
             "com.android.application" -> useModule("com.android.tools.build:gradle:${requested.version}")
             "org.jetbrains.kotlin.android" -> useModule("org.jetbrains.kotlin:kotlin-gradle-plugin:${requested.version}")
             "org.jetbrains.kotlin.plugin.compose" -> useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:${requested.version}")
@@ -32,7 +35,10 @@ dependencyResolutionManagement {
                 }
             }
         } else {
-            google(); mavenCentral()
+            google {
+                content { includeGroupByRegex("(androidx|com[.]android|com[.]google[.]android|com[.]google[.]testing|com[.]google[.]firebase|com[.]google[.]gms)([.].*)?") }
+            }
+            mavenCentral()
         }
     }
 }

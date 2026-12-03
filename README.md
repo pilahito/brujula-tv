@@ -10,7 +10,7 @@ App Android para encontrar televisores en la red local y ajustar **Android TV / 
 | --- | --- | --- |
 | Android TV / Google TV con depuración inalámbrica que anuncie ADB | mDNS; también IP y puerto manuales | Código de emparejamiento, TLS, vista previa, cambios y restauración |
 | Android TV con ADB TCP clásico y autorización RSA | mDNS si lo anuncia o entrada manual | Solo acciones manuales; el tráfico clásico no va cifrado |
-| Samsung con Tizen, incluido **UE50AU7105KXXC** | SSDP si la TV transmite sus servicios en la red | Inventario; utiliza [SmartThings](https://www.samsung.com/es/support/model/UE50AU7105KXXC/) para control compatible. No se instala ningún APK en Tizen |
+| Samsung con Tizen, incluido **UE50AU7105KXXC** | SSDP si la TV anuncia sus servicios | Mando local experimental si la TV acepta el permiso en pantalla: navegación, inicio, atrás, volumen y silencio. No incluye debloat ni APK. |
 | Otros televisores inteligentes | Inventario aproximado si se anuncian por SSDP | Sin ADB a menos que Android TV esté confirmado |
 
 No hay un radar universal: el aislamiento de clientes, las VLAN, el modo reposo y las restricciones del fabricante pueden ocultar anuncios. Brújula TV no sondea rangos de IP. Solo usa IPv4 privada en Wi-Fi local. [Google documenta](https://developer.android.com/tools/adb) el emparejamiento inalámbrico para TV a partir de Android 13 en equipos compatibles; que exista en teléfonos desde Android 11 no garantiza que esté en tu TV. El puerto del diálogo del código no es el puerto principal de conexión.
@@ -22,6 +22,18 @@ No hay un radar universal: el aislamiento de clientes, las VLAN, el modo reposo 
 3. Pulsa **Vista previa**. Marca solo los paquetes que quieras cambiar. Los perfiles de marca solo ofrecen paquetes detectados y ciertos componentes se listan como protegidos. El launcher original requiere FLauncher instalado y elegido como Inicio predeterminado; se verifica antes de desactivarlo.
 4. **Modo fluidez** pone las animaciones a 0.5×. Acorta transiciones; no aumenta los FPS ni cambia resolución. **Restaurar** devuelve los valores originales, incluido el estado de cada paquete. Si otro cambio externo alteró un valor después de aplicar, Brújula TV no lo sobrescribe.
 5. La automatización de **WorkManager** es voluntaria, usa la identidad del televisor y la Wi-Fi guardada, y solo aplica animaciones. Puede tardar más de 15 minutos según Android; no instala APK ni desactiva paquetes en segundo plano. En una Wi-Fi mallada, un cambio de punto de acceso puede pedir guardar de nuevo la autorización. Desactivar la depuración en la TV revoca el acceso operativo.
+
+## Mando Samsung experimental
+
+El mando Rust usa el canal local WSS del televisor en el puerto 8002. Confirma la TV en pantalla para guardar su autorización. La primera conexión conserva la huella TLS del equipo; un certificado diferente se rechaza. Solo admite botones ordinarios. No hay control automático ni acceso a apps, ajustes de servicio o APK en Tizen. Si no aparece la confirmación, utiliza [SmartThings](https://www.samsung.com/es/support/model/UE50AU7105KXXC/) como alternativa oficial.
+
+Referencias de interoperabilidad: [samsung-tv-ws-api](https://github.com/xchwarze/samsung-tv-ws-api), [integración Samsung de Home Assistant](https://www.home-assistant.io/integrations/samsungtv/) y [pruebas comunitarias AU7100/AU8000](https://github.com/Gathin23/cleanyourtv/issues/441). Reimplementación independiente en Rust; esos informes no verifican esta app ni el UE50AU7105KXXC exacto. Para Android TV, [TVSlim](https://github.com/jolabs40/TVSlim#compatibility) y [Kermes TV](https://github.com/kermes/kermes-tv#supported-tvs) son referencias de compatibilidad; no se importan listas a ciegas.
+
+## AdGuard y Pi-hole
+
+La pestaña DNS muestra los valores de [AdGuard DNS](https://adguard-dns.io/es/public-dns.html), su variante familiar o **Mi Pi-hole**. Para Samsung, usa la IP local del Pi-hole en **Estado de red → Configuración IP → DNS manual**, sin cambiar la IP del televisor ni el router. En equipos Android que admitan DNS privado, el nombre de host requiere DNS sobre TLS con certificado válido. Tener un panel web HTTPS no lo activa. Brújula TV guarda los datos opcionales en el teléfono y nunca edita DNS por su cuenta. [Documentación Pi-hole](https://docs.pi-hole.net/main/post-install/).
+
+La prueba de AdGuard consulta un dominio de ejemplo **desde el móvil**; no comprueba el DNS activo en la tele. El filtrado de dominios [no bloquea de forma fiable los anuncios de YouTube](https://adguard.com/en/support/adguard-mini-android/about/about_the_settings/video_browser/youtube_hard_to_block.html).
 
 ## Descargas verificadas
 
@@ -36,6 +48,8 @@ core/
   src/mdns.rs           ADB mDNS + inventario SSDP
   src/github.rs         descargas con progreso, límites y comprobaciones
   src/optimizer.rs      reglas, planes, diario y restauración
+  src/samsung.rs        mando Samsung Tizen voluntario por WSS
+  src/dns.rs            guía de AdGuard/Pi-hole y prueba del resolvedor público
   src/lib.rs            puente Android y coordinación Rust
 android/
   app/build.gradle.kts

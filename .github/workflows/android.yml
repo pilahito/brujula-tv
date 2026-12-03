@@ -1,0 +1,39 @@
+name: Brújula TV Android
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Preparar herramientas
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-34" "build-tools;34.0.0" "ndk;27.3.13750724"
+      - name: Pruebas Rust y APK ARM64
+        run: |
+          cargo test --manifest-path core/Cargo.toml --locked
+          GRADLE_BIN="$PWD/android/gradlew" bash scripts/build-android.sh
+          "$PWD/android/gradlew" -p android :app:testDebugUnitTest
+      - name: Verificar paquete y firma de prueba
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Brujula-TV-0.1.0-arm64-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose dist/Brujula-TV-0.1.0-arm64-debug.apk
+          unzip -Z1 dist/Brujula-TV-0.1.0-arm64-debug.apk | grep -Fx lib/arm64-v8a/libtv_optimizer_core.so
+          cd dist
+          sha256sum Brujula-TV-0.1.0-arm64-debug.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Brujula-TV-Android-ARM64
+          path: dist/
+          if-no-files-found: error

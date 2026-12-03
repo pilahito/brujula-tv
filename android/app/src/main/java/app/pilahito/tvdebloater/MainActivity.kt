@@ -137,7 +137,7 @@ private fun TvScreen(model: TvModel) {
                         }
                     }
                 }
-                Text("Samsung con Tizen: solo detección informativa; no admite estas operaciones ADB.")
+                Text("Samsung con Tizen no admite estas operaciones ADB. Para las teclas usa el mando separado.")
                 TextButton(onClick = {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.samsung.com/us/smartthings/"))) }
                         .onFailure { localError = "No hay navegador disponible." }
@@ -167,6 +167,9 @@ private fun TvScreen(model: TvModel) {
                     OutlinedButton(onClick = { useTarget(model::status) }, enabled = ready && paired) { Text("Escanear") }
                 }
             }
+
+            SamsungRemote(model.engineAvailable, model.busy != null)
+            DnsPanel(model.engineAvailable, model.busy != null)
 
             Section("2 · Decide qué optimizar") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

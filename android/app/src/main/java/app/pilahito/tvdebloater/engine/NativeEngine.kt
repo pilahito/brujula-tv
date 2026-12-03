@@ -30,7 +30,7 @@ object NativeEngine {
             options.put("host", it.host).put("connect_port", it.port).put("device_id", it.deviceId)
             if (it.legacy) options.put("legacy", true)
         }
-        WifiOnlyNetwork.bound(context, target?.host, trustedWifi) {
+        val execute: () -> JSONObject = {
             check(stillAuthorized()) { "La autorización de automatización ya no está vigente." }
             val multicast = if (op == "discover") context.applicationContext
                 .getSystemService(WifiManager::class.java).createMulticastLock("tv-discovery") else null
@@ -50,6 +50,7 @@ object NativeEngine {
             }
             reply.optJSONObject("result") ?: JSONObject().put("value", reply.opt("result"))
         }
+        if (op == "dns_config") execute() else WifiOnlyNetwork.bound(context, target?.host, trustedWifi) { execute() }
     }
 
     /** Read-only progress snapshot. Native dispatch does not touch the network for this operation. */
