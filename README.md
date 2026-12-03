@@ -4,6 +4,16 @@ App Android para encontrar televisores en la red local y ajustar **Android TV / 
 
 **Estado:** versión preliminar 0.1.0. Incluye pruebas del núcleo y un proyecto Android reproducible. No se ha comprobado el emparejamiento, la instalación de APK ni el cambio de ajustes en un televisor físico.
 
+## Vista previa del rediseño
+
+Maquetas de interfaz, no capturas de un dispositivo físico.
+
+![Radar y optimización](docs/previews/radar-optimizar.png)
+
+![Mando Samsung y DNS](docs/previews/samsung-dns.png)
+
+[Referencias de código abierto y criterios de compatibilidad](docs/comunidad.md).
+
 ## Compatibilidad
 
 | Dispositivo | Detectar | Operar |
