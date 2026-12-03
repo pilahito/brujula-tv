@@ -55,10 +55,16 @@ internal fun SamsungRemote(engineAvailable: Boolean, engineBusy: Boolean) {
         }
     }
 
-    Card(Modifier.fillMaxWidth()) {
+    val remoteReady = connectedHost == host.trim()
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrujulaPanel)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Mando Samsung Tizen", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Control manual en la misma Wi-Fi. No instala ni optimiza la TV Samsung.")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("Mando manual", style = MaterialTheme.typography.titleMedium, color = BrujulaCyan)
+                LivePill(if (remoteReady) "Vínculo verificado" else "Sin vincular", accent = remoteReady)
+            }
+            Text("Solo envía teclas a tu Samsung. No instala ni optimiza la TV.",
+                style = MaterialTheme.typography.bodySmall, color = BrujulaMuted)
             OutlinedTextField(host, { host = it.take(15); connectedHost = null; status = "" },
                 Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
                 label = { Text("IP privada de tu Samsung") },
@@ -67,21 +73,23 @@ internal fun SamsungRemote(engineAvailable: Boolean, engineBusy: Boolean) {
                 Button(onClick = { operate("samsung_connect") }, enabled = ready) { Text("Conectar mando") }
                 OutlinedButton(onClick = { confirm = true }, enabled = ready) { Text("Autorizar primer vínculo") }
             }
-            if (connectedHost == host.trim()) {
+            if (!remoteReady) Text("Conecta la TV para activar las teclas.",
+                style = MaterialTheme.typography.bodySmall, color = BrujulaMuted)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SamsungKey("Arriba", "up", ready) { operate("samsung_key", JSONObject().put("key", it)) }
+                    SamsungKey("Arriba", "up", ready && remoteReady) { operate("samsung_key", JSONObject().put("key", it)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        SamsungKey("Izquierda", "left", ready) { operate("samsung_key", JSONObject().put("key", it)) }
-                        SamsungKey("Aceptar", "select", ready) { operate("samsung_key", JSONObject().put("key", it)) }
-                        SamsungKey("Derecha", "right", ready) { operate("samsung_key", JSONObject().put("key", it)) }
+                        SamsungKey("Izquierda", "left", ready && remoteReady) { operate("samsung_key", JSONObject().put("key", it)) }
+                        SamsungKey("Aceptar", "select", ready && remoteReady) { operate("samsung_key", JSONObject().put("key", it)) }
+                        SamsungKey("Derecha", "right", ready && remoteReady) { operate("samsung_key", JSONObject().put("key", it)) }
                     }
-                    SamsungKey("Abajo", "down", ready) { operate("samsung_key", JSONObject().put("key", it)) }
+                    SamsungKey("Abajo", "down", ready && remoteReady) { operate("samsung_key", JSONObject().put("key", it)) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for ((key, text) in listOf(
                         "back" to "Atrás", "home" to "Inicio", "volume_down" to "Vol −",
                         "volume_up" to "Vol +", "mute" to "Silenciar",
-                    )) SamsungKey(text, key, ready) { operate("samsung_key", JSONObject().put("key", it)) }
+                    )) SamsungKey(text, key, ready && remoteReady) { operate("samsung_key", JSONObject().put("key", it)) }
                 }
             }
             if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)

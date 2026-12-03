@@ -27,11 +27,15 @@ jobs:
       - name: Verificar paquete y firma de prueba
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/Brujula-TV-0.1.0-arm64-debug.apk
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose dist/Brujula-TV-0.1.0-arm64-debug.apk
-          unzip -Z1 dist/Brujula-TV-0.1.0-arm64-debug.apk | grep -Fx lib/arm64-v8a/libtv_optimizer_core.so
+          source_apk=android/app/build/outputs/apk/debug/app-debug.apk
+          version=$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$source_apk" | sed -n "s/.*versionName='\([0-9][0-9.]*\)'.*/\1/p" | head -n 1)
+          [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          file="Brujula-TV-${version}-arm64-debug.apk"
+          cp "$source_apk" "dist/$file"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "dist/$file"
+          unzip -Z1 "dist/$file" | grep -Fx lib/arm64-v8a/libtv_optimizer_core.so
           cd dist
-          sha256sum Brujula-TV-0.1.0-arm64-debug.apk > SHA256SUMS.txt
+          sha256sum "$file" > SHA256SUMS.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Brujula-TV-Android-ARM64

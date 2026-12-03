@@ -1,31 +1,16 @@
 //! Guided DNS configuration. Never edits the phone, TV, router or Pi-hole.
 use serde_json::{json, Value};
-use std::net::Ipv4Addr;
 use std::time::{Duration, Instant};
 
 const ADGUARD_GUIDE: &str = "https://adguard-dns.io/es/public-dns.html";
-const PIHOLE_GUIDE: &str = "https://docs.pi-hole.net/main/post-install/";
 const SAMSUNG_GUIDE: &str = "https://www.samsung.com/co/support/tv-audio-video/how-to-troubleshoot-internet-connectivity-for-samsung-tv/";
 const ADGUARD_DOH: &str = "https://dns.adguard-dns.com/dns-query";
 const FAMILY_DOH: &str = "https://family.adguard-dns.com/dns-query";
 
-fn hostname(s:&str)->bool {
-    s.len()<=253 && s.contains('.') && s.rsplit_once('.').is_some_and(|(_,t)|t.bytes().any(|b|b.is_ascii_alphabetic()))
-        && s.split('.').all(|l| !l.is_empty() && l.len()<=63 && !l.starts_with('-') && !l.ends_with('-')
-          && l.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'))
-}
-
-pub fn config(provider:&str,ip:&str,dot:&str)->Result<Value,String>{
+pub fn config(provider:&str)->Result<Value,String>{
     let (name,primary,secondary,private_dns,guide)=match provider{
         "adguard"=>("AdGuard DNS","94.140.14.14".to_owned(),Some("94.140.15.15"),Some("dns.adguard-dns.com"),ADGUARD_GUIDE),
         "adguard_family"=>("AdGuard DNS familiar","94.140.14.15".to_owned(),Some("94.140.15.16"),Some("family.adguard-dns.com"),ADGUARD_GUIDE),
-        "custom"|"pihole"=>{
-            let ip:Ipv4Addr=ip.trim().parse().map_err(|_|"Introduce la IPv4 local de tu Pi-hole, no su página web.")?;
-            if !ip.is_private(){return Err("Para Pi-hole usa la IPv4 privada de tu LAN; no publiques el puerto DNS.".into());}
-            let dot=dot.trim();
-            if !dot.is_empty()&&!hostname(dot){return Err("El nombre de DNS privado debe ser un hostname, no una URL.".into());}
-            ("Mi Pi-hole",ip.to_string(),None,(!dot.is_empty()).then_some(dot),PIHOLE_GUIDE)
-        }
         _=>return Err("Proveedor DNS desconocido.".into()),
     };
     Ok(json!({
@@ -72,7 +57,7 @@ fn valid_response(b:&[u8])->bool {
         && b[4..6]==[0,1] && b.get(12..QUERY.len())==Some(&QUERY[12..]) && answer_a(b)==Some(true)
 }
 pub async fn test(provider:&str)->Result<Value,String>{
-    let ep=match provider{"adguard"=>ADGUARD_DOH,"adguard_family"=>FAMILY_DOH,_=>return Err("La prueba HTTPS solo se ofrece para AdGuard público; no consulta tu Pi-hole.".into())};
+    let ep=match provider{"adguard"=>ADGUARD_DOH,"adguard_family"=>FAMILY_DOH,_=>return Err("La prueba HTTPS solo se ofrece para AdGuard público.".into())};
     let client=reqwest::Client::builder().https_only(true).redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(8)).build().map_err(|e|e.to_string())?;
     let start=Instant::now();
@@ -93,11 +78,10 @@ pub async fn test(provider:&str)->Result<Value,String>{
 #[cfg(test)]
 mod tests{
     use super::*;
-    #[test] fn only_private_custom_and_hostname_syntax(){
-        assert!(config("custom","192.168.1.23","dns.home.example").is_ok());
-        assert!(config("pihole","8.8.8.8","").is_err());
-        assert!(config("custom","192.168.1.23","https://dns.example/a").is_err());
-        assert_eq!(config("adguard","","").unwrap()["primary"],"94.140.14.14");
+    #[test] fn offers_only_public_adguard_profiles(){
+        assert_eq!(config("adguard").unwrap()["primary"],"94.140.14.14");
+        assert_eq!(config("adguard_family").unwrap()["primary"],"94.140.14.15");
+        assert!(config("pihole").is_err());
     }
     #[test] fn distinguishes_dns_error_or_truncated(){
         let mut sample=QUERY.to_vec();

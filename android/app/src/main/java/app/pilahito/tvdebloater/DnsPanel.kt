@@ -22,10 +22,7 @@ import org.json.JSONObject
 internal fun DnsPanel(engineAvailable: Boolean, anotherJob: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val prefs = remember(context) { context.getSharedPreferences("private_dns_guide", Context.MODE_PRIVATE) }
     var provider by rememberSaveable { mutableStateOf("adguard") }
-    var ip by rememberSaveable { mutableStateOf(prefs.getString("pihole_ip", "").orEmpty()) }
-    var host by rememberSaveable { mutableStateOf(prefs.getString("pihole_host", "").orEmpty()) }
     var result by remember { mutableStateOf<JSONObject?>(null) }
     var message by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf(false) }
@@ -35,16 +32,12 @@ internal fun DnsPanel(engineAvailable: Boolean, anotherJob: Boolean) {
         pending = true
         message = ""
         val chosen = provider
-        val targetIp = ip
-        val dot = host
         scope.launch {
             try {
-                val options = JSONObject().put("provider", chosen).put("dns_ip", targetIp).put("dns_host", dot)
+                val options = JSONObject().put("provider", chosen)
                 val response = NativeEngine.request(context, op, options = options)
                 if (op == "dns_config") {
                     result = response
-                    if (chosen == "pihole") prefs.edit().putString("pihole_ip",targetIp.trim())
-                        .putString("pihole_host",dot.trim()).apply()
                 } else {
                     val elapsed = response.optLong("elapsed_ms", -1)
                     message = "Respuesta desde el móvil: ${elapsed} ms. No confirma el DNS de la TV."
@@ -57,27 +50,21 @@ internal fun DnsPanel(engineAvailable: Boolean, anotherJob: Boolean) {
         }
     }
 
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = BrujulaPanel)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("DNS con filtro", style = MaterialTheme.typography.titleLarge)
-            Text("La app te guía; tú decides y cambias el DNS desde la tele. No bloquea de forma fiable los anuncios dentro de YouTube.")
+            Text("Elige un perfil", style = MaterialTheme.typography.titleMedium, color = BrujulaCyan)
+            Text("Guía para cambiar el DNS desde la tele. No bloquea de forma fiable los anuncios dentro de YouTube.",
+                style = MaterialTheme.typography.bodySmall, color = BrujulaMuted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((key, title) in listOf("adguard" to "AdGuard", "adguard_family" to "AdGuard familiar", "pihole" to "Mi Pi-hole")) {
+                for ((key, title) in listOf("adguard" to "AdGuard", "adguard_family" to "AdGuard familiar")) {
                     FilterChip(selected = provider == key, onClick = {
                         provider = key; result = null; message = ""
                     }, label = { Text(title) }, enabled = canRun)
                 }
             }
-            if (provider == "pihole") {
-                OutlinedTextField(ip,{ ip = it.take(15); result = null }, enabled = canRun, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), label = { Text("IPv4 local de Pi-hole (Samsung)") })
-                OutlinedTextField(host,{ host = it.take(253); result = null }, enabled = canRun, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), label = { Text("DNS sobre TLS · nombre opcional") })
-                Text("En Android, usa el nombre solo si el servidor admite DNS sobre TLS con certificado válido. No abras el puerto 53 a Internet.")
-            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { callDns("dns_config") }, enabled = canRun) { Text("Ver datos para la TV") }
-                if (provider != "pihole") OutlinedButton(onClick = { callDns("dns_test") }, enabled = canRun) {
+                Button(onClick = { callDns("dns_config") }, enabled = canRun) { Text("Ver datos para la TV") }
+                OutlinedButton(onClick = { callDns("dns_test") }, enabled = canRun) {
                     Text("Probar desde este móvil")
                 }
             }
@@ -94,7 +81,7 @@ internal fun DnsPanel(engineAvailable: Boolean, anotherJob: Boolean) {
                 Text(cfg.optString("samsung_steps"))
                 Text(cfg.optString("rollback"))
                 val guide = cfg.optJSONArray("sources")?.optString(0).orEmpty()
-                if (guide.startsWith("https://adguard-dns.io/") || guide.startsWith("https://docs.pi-hole.net/")) {
+                if (guide.startsWith("https://adguard-dns.io/")) {
                     TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(guide))) } }) {
                         Text("Guía oficial ↗")
                     }

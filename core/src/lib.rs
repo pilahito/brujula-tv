@@ -36,7 +36,7 @@ struct Request {
     profile:Option<optimizer::Brand>, packages:Vec<String>, fluid:bool, allow_launcher:bool,
     plan_id:String, app:String, download_id:String, package_name:String,
     signer_sha256:String, archive_path:String, approved_signer_sha256:String,
-    network_id:String, consent:bool, key:String, provider:String, dns_ip:String, dns_host:String,
+    network_id:String, consent:bool, key:String, provider:String,
 }
 fn approved_pin(q:&Request)->&str { q.approved_signer_sha256.trim() }
 #[derive(Clone,Serialize,Deserialize)]
@@ -127,7 +127,7 @@ impl Engine {
         if q.op=="discover" {
             return Ok(json!({"devices":mdns::discover(Duration::from_secs(4)).await?}));
         }
-        if q.op=="dns_config" { return dns::config(&q.provider,&q.dns_ip,&q.dns_host); }
+        if q.op=="dns_config" { return dns::config(&q.provider); }
         if q.op=="dns_test" { return dns::test(&q.provider).await; }
         let root=root(&q)?;
         match q.op.as_str() {
